@@ -1,4 +1,4 @@
-#M.A.R.I.A. Agent v0.0.3
+#M.A.R.I.A. Agent v0.0.4
 
 import nodes
 from schermas import State
@@ -9,10 +9,13 @@ builder = StateGraph(State)
 builder.add_node("inicio", nodes.no_inicio)
 builder.add_node("planejador", nodes.no_planejador)
 builder.add_node("executor", nodes.no_executor)
-builder.add_node("processar_resposta", nodes.processar_resposta)
+builder.add_node("tool_executor", nodes.tool_node_executor)
+builder.add_node("tool_revisor", nodes.tool_node_revisor)
+builder.add_node("processar_executor", nodes.processar_resposta_executor)
+builder.add_node("processar_revisor", nodes.processar_resposta_revisor)
 builder.add_node("revisor", nodes.no_revisor)
-builder.add_node("fim", nodes.final)
-builder.add_node("tool", nodes.tool_node)
+builder.add_node("final", nodes.final)
+
 
 builder.add_edge(START, "inicio")
 builder.add_edge("inicio", "planejador")
@@ -22,30 +25,34 @@ builder.add_conditional_edges(
     "executor",
     nodes.no_rotear_apos_executor,
     {
-        "tools": "tool",
-        "processar_resposta": "processar_resposta"
+        "tools": "tool_executor",
+        "processar_resposta": "processar_executor"
     }
 )
 
-builder.add_edge("tool", "executor")
-
-builder.add_conditional_edges(
-    "processar_resposta",
-    nodes.rotear,
-    {
-        "executor": "executor",
-        "revisor": "revisor"
-    }
-)
+builder.add_edge("tool_executor", "executor")
+builder.add_edge("processar_executor", "revisor")
 
 builder.add_conditional_edges(
     "revisor",
+    nodes.processar_apos_revisor,
+    {
+        "processar_resposta": "processar_revisor",
+        "tools": "tool_revisor"
+    }
+)
+builder.add_edge("tool_revisor", "revisor")
+
+builder.add_conditional_edges(
+    "processar_revisor",
     nodes.rotear_revisor,
     {
         "executor": "executor",
-        "final": "fim",
+        "final": "final"
     }
 )
+
+builder.add_edge("final", END)
 
 graph = builder.compile()
 
