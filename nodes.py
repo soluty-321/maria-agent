@@ -58,7 +58,7 @@ def no_executor(state: State) -> dict:
         print("Quantidade de tool calls:", len(resposta.tool_calls))
         print("Metadados:", list(resposta.response_metadata.keys()))
         raise RuntimeError(
-            f"Revisor não retornou tool_calls após 3 tentativas"
+            f"Revisor não retornou tool_calls"
         )
     
     print(f"LOGS: Tool chamada: {resposta.tool_calls[0]['name']}")
@@ -118,7 +118,7 @@ def no_revisor(state: State) -> dict:
         print("Quantidade de tool calls:", len(resposta.tool_calls))
         print("Metadados:", list(resposta.response_metadata.keys()))
         raise RuntimeError(
-            f"Revisor não retornou tool_calls após 3 tentativas"
+            f"Revisor não retornou tool_calls"
         )
 
     print(f"LOGS: Tool chamada: {resposta.tool_calls[0]['name']}")
