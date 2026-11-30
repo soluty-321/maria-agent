@@ -3,7 +3,7 @@ import schermas
 import tools
 
 llm = ChatOpenAI(
-    model="gpt-5.4-mini",
+    model="gpt-6-luna",
     use_responses_api=True,
     reasoning_effort="medium"
 )

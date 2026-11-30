@@ -23,6 +23,11 @@ class State(TypedDict):
     msg_revisor: Annotated[list[BaseMessage], add]
     msg_executor: Annotated[list[BaseMessage], add]
 
+    #retorno
+    historico: str
+    resumo_turno: str
+
+    
 class RespostaPlanejador(BaseModel):
     """Resposta do nó de planajeamento"""
     plano: str = Field(description="o plano que foi gerado para resolver a tarefa proposta, um plano completo, detalhado e util, mas conciso")

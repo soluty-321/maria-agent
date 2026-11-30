@@ -1,4 +1,4 @@
-#M.A.R.I.A. Agent v0.0.4
+#M.A.R.I.A. Agent v0.0.5
 
 import nodes
 from schermas import State
@@ -55,6 +55,23 @@ builder.add_conditional_edges(
 builder.add_edge("final", END)
 
 graph = builder.compile()
+historico = ""
 
-prompt = input("Bem vindo ao MARIA(mecanismo autonomo e responsivo de intelegencia artificial), o que vamos fazer hoje?\n")
-graph.invoke({"prompt": prompt})
+print("Bem vindo ao MARIA(mecanismo autonomo e responsivo de intelegencia artificial), o que vamos fazer hoje?(digite 'sair' para sair")
+while True:
+    prompt = input("\nvoce: ")
+
+    if prompt.strip().lower() in ("sair", "exit", "quit"):
+        break
+
+    resultado = graph.invoke({"prompt": prompt, "historico": historico})
+
+    resumo = (
+        f"o que foi pedido: {resultado['prompt']}\n"
+        f"o que voce fez: {resultado['lista_trabalho'][-1]}\n"
+        f"o que deixaram de mensagem{resultado['resumo_turno']}\n"
+    )
+
+    historico += f"\n\n---{resumo}"
+
+

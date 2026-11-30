@@ -1,3 +1,5 @@
+import traceback
+
 from langchain_core.tools import tool
 from typing import Annotated
 import sys
@@ -11,17 +13,20 @@ def execute_code(code: str) -> str:
     """Executa o código Python fornecido e retorna a saída ou erros."""
     # Redireciona stdout para capturar a saída do código
     old_stdout = sys.stdout
+    old_stderr = sys.stderr 
     new_stdout = io.StringIO()
     sys.stdout = new_stdout
+    sys.stderr = new_stdout
 
     try:
         exec(code, memoria)  
         output = new_stdout.getvalue()
-    except Exception as e:
-        output = new_stdout.getvalue() + f"Erro ao executar o código: {e}"
+    except Exception:
+        output = new_stdout.getvalue() + "\n" + traceback.format_exc()
     finally:
         # Restaura stdout
         sys.stdout = old_stdout
+        sys.stderr = old_stderr
 
     return output
 
@@ -83,6 +88,7 @@ def resposta_revisor_estruturada(
     revisao: Annotated[str, "sua revisão"],
     retorno: Annotated[str, "uma frase concisa para voltar ao usuario"],
     iterar: Annotated[bool, "se deseja mandar o executor fazer a terefa de novo ou não"],
+    resumo: Annotated[str, "caso não haja mais iteraçoes ou o trabalho esteja concluido, resuma o que foi feito para entrar em contexto no proximo turno, lembre-se que essa vai ser a unica lembrança desse turno no proximo"]
 ) -> str:
     """resposta estruturada do revisor, não executa nada diretamente, chame quando a revisao for concluida ou não precisar chamar nenhuma outra tool"""
     return "retorno recebido"
