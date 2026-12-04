@@ -1,8 +1,11 @@
+import traceback
+
 from langchain_core.tools import tool
 from typing import Annotated
 import sys
 import io
 import os
+import subprocess
 
 memoria = {}
 
@@ -11,17 +14,20 @@ def execute_code(code: str) -> str:
     """Executa o código Python fornecido e retorna a saída ou erros."""
     # Redireciona stdout para capturar a saída do código
     old_stdout = sys.stdout
+    old_stderr = sys.stderr 
     new_stdout = io.StringIO()
     sys.stdout = new_stdout
+    sys.stderr = new_stdout
 
     try:
         exec(code, memoria)  
         output = new_stdout.getvalue()
-    except Exception as e:
-        output = new_stdout.getvalue() + f"Erro ao executar o código: {e}"
+    except Exception:
+        output = new_stdout.getvalue() + "\n" + traceback.format_exc()
     finally:
         # Restaura stdout
         sys.stdout = old_stdout
+        sys.stderr = old_stderr
 
     return output
 
@@ -71,6 +77,50 @@ def criar_pasta(caminho: str) -> str:
         return f"Erro ao criar pasta {caminho}: {e}"
 
 @tool
+def execute_bash(comando: str) -> str:
+    """executa codigo bash no terminal"""
+    try:
+        res = subprocess.run(
+            comando,
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+
+        saida = (res.stdout + res.stderr).strip() or "nao teve saida"
+        if len(saida) > 2000:
+            return f"[truncado]\n {saida[-2000:]}"
+        return saida
+    except Exception as e:
+        return f"erro: {e}"
+
+@tool
+def edicao_precisa(caminho: str, codigo_antigo: str, codigo_novo: str) -> str:
+    """edita um arquivo de forma precisa, dado o treço antigo e o novo"""
+    with open(caminho, "r", encoding="utf-8") as f:
+        conteudo = f.read()
+
+    ocorrencias = conteudo.count(codigo_antigo)
+    if ocorrencias == 0:
+        return "Erro: trecho_antigo não encontrado. Leia o arquivo antes para copiar o texto exato."
+    if ocorrencias > 1:
+        return f"Erro: trecho_antigo aparece {ocorrencias} vezes. Forneça mais contexto ao redor para ser único."
+
+    novo_conteudo = conteudo.replace(codigo_antigo, codigo_novo, 1)
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(novo_conteudo)
+
+    return "Arquivo editado com sucesso."
+
+@tool
+def pedir_confirmacao(pedido: str) -> str:
+    """faz uma pergunta ao usuario e devolve o que ele responder, util para resolver ambiguidades e pedir informaçoes"""
+    print("MARIA: questionamento")
+    resposta = input(f"{pedido}\n")
+    return resposta
+
+@tool
 def resposta_executor_estruturada(
     trabalho: Annotated[str, "O que voce fez"],
     retorno: Annotated[str, "um retorno simples de uma linha ao usuario para saber o que voce fez"]
@@ -83,13 +133,14 @@ def resposta_revisor_estruturada(
     revisao: Annotated[str, "sua revisão"],
     retorno: Annotated[str, "uma frase concisa para voltar ao usuario"],
     iterar: Annotated[bool, "se deseja mandar o executor fazer a terefa de novo ou não"],
+    resumo: Annotated[str, "caso não haja mais iteraçoes ou o trabalho esteja concluido, resuma o que foi feito para entrar em contexto no proximo turno, lembre-se que essa vai ser a unica lembrança desse turno no proximo"]
 ) -> str:
     """resposta estruturada do revisor, não executa nada diretamente, chame quando a revisao for concluida ou não precisar chamar nenhuma outra tool"""
     return "retorno recebido"
 
 
 
-TOOLS_EXECUCAO = [execute_code, listar_pasta, ler_arquivo, criar_arquivo, criar_pasta]                    
-TOOLS_EXECUTOR = [execute_code, listar_pasta, ler_arquivo, criar_arquivo, criar_pasta, resposta_executor_estruturada]
-TOOLS_REVISAO = [listar_pasta, ler_arquivo, execute_code]
-TOOLS_REVISOR = [listar_pasta, ler_arquivo, execute_code, resposta_revisor_estruturada]
+TOOLS_EXECUCAO = [execute_code, listar_pasta, ler_arquivo, criar_arquivo, criar_pasta, execute_bash, pedir_confirmacao, edicao_precisa]                    
+TOOLS_EXECUTOR = [execute_code, listar_pasta, ler_arquivo, criar_arquivo, criar_pasta, resposta_executor_estruturada, execute_bash, pedir_confirmacao, edicao_precisa]
+TOOLS_REVISAO = [listar_pasta, ler_arquivo, execute_code, execute_bash]
+TOOLS_REVISOR = [listar_pasta, ler_arquivo, execute_code, resposta_revisor_estruturada, execute_bash]
