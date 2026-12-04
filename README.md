@@ -1,4 +1,4 @@
-# M.A.R.I.A. v0.0.4
+# M.A.R.I.A. v0.0.5
 ## Seu assistente pessoal alimentado por IA
 
 M.A.R.I.A. (acronimo para Mecanismo Autonomo e Responsivo de Inteligencia Artificial) é um assistente pessoal baseado em inteligencia artificial baseado em grafos de estado.
@@ -15,40 +15,38 @@ git clone https://github.com/soluty-321/maria-agent
 cd maria-agent
 ```
 
-crie um ambiente virtual (recomendado)
+crie uma pasta para o agente trabalhar
 
 ```bash
-python -m venv venv
-source venv/bin/activate
+mkdir workspace
 ```
 
-instale as dependencias
+construa a imagem docker
 
 ```bash
-pip install -r requirements.txt
+docker build -t maria-agent .
 ```
 
-configure sua chave da *OpenAI*
+execute o conteiner
 
 ```bash
-export OPENAI_API_KEY="sua chave"
+docker run -it --rm -e OPENAI_API_KEY="sua chave" -v "$(pwd)/workspace:/workspace" maria-agent
 ```
 
-execute o agente
-
-```bash
-python maria.py
-```
 ## Novidades da 0.0.4
 
-1. Adicionado novas Tools, agora temos tools de ler e criar arquivos e listar e criar pastas
-2. Schema pydantic do revisor foi tranformado numa tool
-3. Revisor tambem tem tools, ele pode conferir trabalho do no do executor
-4. Retirado auto-iteração do executor (executor com ele mesmo)
-5. mudanças pra responses API e uso de reasoning effort
+1. Limpeza entre iteracoes do revisor e executor com Overwrite
+2. Mais tools! execute_bash, pedir_confirmacao e edicao_precisa
+3. Execucao via docker para dar mais liberdade ao agente
+4. Interface visual aprimorada com rich
+5. loop iterativo com comandos
 
-## Problemas
-Durante testes com a familia de modelos gpt-6 (especificamente uma compinação hibrada com gpt-6-luna e gpt-6.1-terra), em turnos avançados, a API retornava sem tool call chamada e explodia o grafo, mesmo com tool_choice="required"
-Causa não identificada, em turnos pequenos só com o gpt-5.4-mini e gpt-6-luna não houve esse erro
+## Comandos
+
+### Todos os comandos começam com '/' (com excessao os de sair do agente)
+1. '/historico' mostra o historico/contexto do agente
+2. '/limpar' ou '/clear' limpa o historico/contexto do agente
+3. '/ajuda' ou '/help' lista os comandos
+4. 'sair', 'exit' ou 'quit' (sem barra) saiem do agente
 
 Desenvolvido por soluty-321, espero que gostem!
