@@ -5,6 +5,7 @@ from typing import Annotated
 import sys
 import io
 import os
+import subprocess
 
 memoria = {}
 
@@ -76,6 +77,50 @@ def criar_pasta(caminho: str) -> str:
         return f"Erro ao criar pasta {caminho}: {e}"
 
 @tool
+def execute_bash(comando: str) -> str:
+    """executa codigo bash no terminal"""
+    try:
+        res = subprocess.run(
+            comando,
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+
+        saida = (res.stdout + res.stderr).strip() or "nao teve saida"
+        if len(saida) > 2000:
+            return f"[truncado]\n {saida[-2000:]}"
+        return saida
+    except Exception as e:
+        return f"erro: {e}"
+
+@tool
+def edicao_precisa(caminho: str, codigo_antigo: str, codigo_novo: str) -> str:
+    """edita um arquivo de forma precisa, dado o treço antigo e o novo"""
+    with open(caminho, "r", encoding="utf-8") as f:
+        conteudo = f.read()
+
+    ocorrencias = conteudo.count(codigo_antigo)
+    if ocorrencias == 0:
+        return "Erro: trecho_antigo não encontrado. Leia o arquivo antes para copiar o texto exato."
+    if ocorrencias > 1:
+        return f"Erro: trecho_antigo aparece {ocorrencias} vezes. Forneça mais contexto ao redor para ser único."
+
+    novo_conteudo = conteudo.replace(codigo_antigo, codigo_novo, 1)
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(novo_conteudo)
+
+    return "Arquivo editado com sucesso."
+
+@tool
+def pedir_confirmacao(pedido: str) -> str:
+    """faz uma pergunta ao usuario e devolve o que ele responder, util para resolver ambiguidades e pedir informaçoes"""
+    print("MARIA: questionamento")
+    resposta = input(f"{pedido}\n")
+    return resposta
+
+@tool
 def resposta_executor_estruturada(
     trabalho: Annotated[str, "O que voce fez"],
     retorno: Annotated[str, "um retorno simples de uma linha ao usuario para saber o que voce fez"]
@@ -95,7 +140,7 @@ def resposta_revisor_estruturada(
 
 
 
-TOOLS_EXECUCAO = [execute_code, listar_pasta, ler_arquivo, criar_arquivo, criar_pasta]                    
-TOOLS_EXECUTOR = [execute_code, listar_pasta, ler_arquivo, criar_arquivo, criar_pasta, resposta_executor_estruturada]
-TOOLS_REVISAO = [listar_pasta, ler_arquivo, execute_code]
-TOOLS_REVISOR = [listar_pasta, ler_arquivo, execute_code, resposta_revisor_estruturada]
+TOOLS_EXECUCAO = [execute_code, listar_pasta, ler_arquivo, criar_arquivo, criar_pasta, execute_bash, pedir_confirmacao, edicao_precisa]                    
+TOOLS_EXECUTOR = [execute_code, listar_pasta, ler_arquivo, criar_arquivo, criar_pasta, resposta_executor_estruturada, execute_bash, pedir_confirmacao, edicao_precisa]
+TOOLS_REVISAO = [listar_pasta, ler_arquivo, execute_code, execute_bash]
+TOOLS_REVISOR = [listar_pasta, ler_arquivo, execute_code, resposta_revisor_estruturada, execute_bash]

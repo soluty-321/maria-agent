@@ -1,8 +1,24 @@
 #M.A.R.I.A. Agent v0.0.5
 
+from rich.console import Console
+from rich.panel import Panel
+from rich.align import Align
+from rich import print
+import readline
+import os
 import nodes
+import tools
 from schermas import State
 from langgraph.graph import START, END, StateGraph
+
+def imprimir(mensagem: str):
+    texto = Panel(
+        mensagem,
+        title="[bold cyan]MARIA[/bold cyan]",
+        border_style="cyan",
+        expand=False
+    )
+    print(Align.right(texto))
 
 builder = StateGraph(State)
 
@@ -55,23 +71,61 @@ builder.add_conditional_edges(
 builder.add_edge("final", END)
 
 graph = builder.compile()
-historico = ""
 
-print("Bem vindo ao MARIA(mecanismo autonomo e responsivo de intelegencia artificial), o que vamos fazer hoje?(digite 'sair' para sair")
+#fim do grafo
+#
+#
+#
+
+console = Console()
+
+painel = Panel(
+    "Bem vindo ao MARIA(mecanismo autonomo e responsivo de intelegencia artificial), o que vamos fazer hoje?(digite 'sair' para sair)",
+    title="[bold cyan]M.A.R.I.A. Agent v0.0.5[/bold cyan]",
+    border_style="cyan",
+    padding=(1, 2),
+)
+
+historico = ""
+os.system("clear")
+console.print(painel)
 while True:
     prompt = input("\nvoce: ")
 
-    if prompt.strip().lower() in ("sair", "exit", "quit"):
+    if prompt.strip().lower().startswith("/"):
+        parte = prompt.strip().lower()
+        if parte == "/limpar" or parte == "/clear":
+            imprimir("Limpando historico...")
+            historico = ""
+            tools.memoria = {}
+            imprimir("janela de contexto limpa!")
+        elif parte == "/historico":
+            imprimir(historico or "sem historico")
+        elif parte == "/ajuda" or parte == "/help":
+            imprimir("Comandos: /ajuda, /limpar, /historico")
+
+    elif prompt.strip().lower() in ("sair", "exit", "quit"):
+        imprimir("Espero que tenha gostado mesmo nosso agente! ele agora não é tao primitivo assim 🥹🥹")
         break
 
-    resultado = graph.invoke({"prompt": prompt, "historico": historico})
+    else:
+        try:
+            resultado = graph.invoke({"prompt": prompt, "historico": historico})
 
-    resumo = (
-        f"o que foi pedido: {resultado['prompt']}\n"
-        f"o que voce fez: {resultado['lista_trabalho'][-1]}\n"
-        f"o que deixaram de mensagem{resultado['resumo_turno']}\n"
-    )
+            resumo = (
+                f"o que foi pedido: {resultado['prompt']}\n"
+                f"o que voce fez: {resultado['lista_trabalho'][-1]}\n"
+                f"o que deixaram de mensagem{resultado['resumo_turno']}\n"
+            )
 
-    historico += f"\n\n---{resumo}"
+            historico += f"\n\n---{resumo}"
+        except KeyboardInterrupt:
+            console.print(Align.right(Panel(
+                    "Cancelando turno...",
+                    title="[bold red]MARIA[/bold red]",
+                    expand=False
+                )
+            )
+        )
 
 
