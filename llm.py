@@ -1,14 +1,8 @@
 from langchain_openai import ChatOpenAI
-import schermas
 import tools
+from base_llm import llm
 
-llm = ChatOpenAI(
-    model="gpt-6-luna",
-    use_responses_api=True,
-    reasoning_effort="medium"
-)
-
-llm_planejador = llm.with_structured_output(schermas.RespostaPlanejador)
+llm_planejador = llm.bind_tools(tools.TOOLS_PLANEJADOR, tool_choice="required", parallel_tool_calls=False)
 llm_executor = llm.bind_tools(tools.TOOLS_EXECUTOR, tool_choice="required", parallel_tool_calls=True)
 llm_revisor = llm.bind_tools(tools.TOOLS_REVISOR, tool_choice="required", parallel_tool_calls=True)
 

@@ -1,7 +1,6 @@
 from typing import TypedDict, Annotated
 from operator import add
 from langchain_core.messages import BaseMessage
-from pydantic import BaseModel, Field
 
 
 class State(TypedDict):
@@ -22,16 +21,16 @@ class State(TypedDict):
     #mensagens gerais
     msg_revisor: Annotated[list[BaseMessage], add]
     msg_executor: Annotated[list[BaseMessage], add]
+    msg_planejador: Annotated[list[BaseMessage], add]
 
     #retorno
     historico: str
     resumo_turno: str
 
+    #contexto
+    contexto: str
+
     
-class RespostaPlanejador(BaseModel):
-    """Resposta do nó de planajeamento"""
-    plano: str = Field(description="o plano que foi gerado para resolver a tarefa proposta, um plano completo, detalhado e util, mas conciso")
-    retorno: str = Field(description="um retorno simples de uma linha ao usuario para saber o que voce fez")
 
 
 

@@ -1,6 +1,6 @@
 import llm
 from schermas import State
-from tools import TOOLS_EXECUCAO, TOOLS_REVISAO
+from tools import TOOLS_EXECUCAO, TOOLS_PLANEJAMENTO, TOOLS_REVISAO, resposta_executor_estruturada
 from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
 from langgraph.prebuilt import ToolNode
 from langgraph.types import Overwrite
@@ -8,19 +8,7 @@ from rich.markdown import Markdown
 from rich import print
 from rich.panel import Panel
 from rich.align import Align
-
-
-def exibir_maria(texto: str, papel: str = "", cor: str = "cyan"):
-    titulo = f"[bold {cor}]MARIA ({papel})[/bold {cor}]" if papel else f"[bold {cor}]MARIA[/bold {cor}]"
-    
-    painel = Panel(
-        Markdown(texto),
-        title=titulo,
-        title_align="right",
-        border_style=cor,
-        expand=False
-    )
-    print(Align.right(painel))
+from utils import exibir_maria
 
 def exibir_log(agente: str, tool_name: str, cor: str = "yellow"):
     texto = f"[dim][{cor}]{agente}[/{cor}]: [italic]{tool_name}[/italic][/dim]"
@@ -38,23 +26,50 @@ def no_planejador(state: State) -> dict:
         SystemMessage(content=llm.system_prompt),
         HumanMessage(content=(
             f"Voce é o Planejador\n"
-            f"a entrada/prompt do usuario é {state['prompt']}\n"
-            f"Historico: {state['historico'] or "nenhum(primeiro turno)"}"
             f"crie uma plano para o executor\n"
             f"divida o plano em sequencias objetivas e logicas(inspecione antes de assumir, tenha comportamento proativo e tals)\n"
+            f"tools que voce pode usar\n"
+            f"- listar_pasta e ler_arquivo\n"
+            f"pedir_confirmaçao (pra criar um plano em conjunto com o usuario, uma tool bem recomendada)"
             f"tool disponiveis para o executor (leve em consideração para criar o plano, não crie planos que o executor não pode executar)\n"
             f"- execute_code (executa codigo python qualquer, salva memoria entre execuçoes, retorna stdout e erros)\n"
             f"- ler/criar_arquivo (cria e le arquivos)\n"
             f"- ler/criar_pasta (cria e le pastas)\n"
             f"- execute_bash (executa bash no shell local, trunca saida maior que 2000)"
             f"- pedir_confirmação (pede pro usuario alguma informação faltante)"
+            f"O contexto (arquivo MARIA.md): {state['contexto'] or "sem MARIA.md"}"
+            f"Historico: {state['historico'] or "nenhum(primeiro turno)"}"
+            f"a entrada/prompt do usuario é {state['prompt']}\n"
         ))
-    ]
+    ] + state["msg_planejador"]
     planejador = llm.llm_planejador
     resposta = planejador.invoke(prompt)
-    exibir_maria(resposta.retorno, "Planejador", "blue")
+    exibir_log("Planejador", resposta.tool_calls[0]['name'], "yellow")
     return {
-        "plano": resposta.plano
+        "msg_planejador": [resposta]
+    }
+
+def no_rotear_apos_planejador(state: State) -> dict:
+    ultima = state['msg_planejador'][-1]
+    nome = ultima.tool_calls[0]['name']
+    if nome == "resposta_planejador_estruturada":
+        return "processar_resposta"
+    else:
+        return "tools"
+
+tool_node_planejador = ToolNode(TOOLS_PLANEJAMENTO, messages_key="msg_planejador")
+
+def processar_resposta_planejador(state: State) -> dict:
+    ultima = state["msg_planejador"][-1]
+    argumentos = ultima.tool_calls[0]["args"]
+
+    mensagem = argumentos['retorno']
+    exibir_maria(mensagem, "Planejador", "blue")
+
+    plano = argumentos["plano"]
+    return {
+        "msg_planejador": Overwrite([]),
+        "plano": plano
     }
 
 def no_executor(state: State) -> dict:
@@ -62,10 +77,6 @@ def no_executor(state: State) -> dict:
         SystemMessage(content=llm.system_prompt),
         HumanMessage(content=(
             f"Papel: Executor\n"
-            f"tarefa: {state['prompt']}\n"
-            f"Plano: {state['plano']}\n"
-            f"Historico: {state['historico'] or "nenhum(primeiro turno)"}"
-            f"lista de revisoes: {state['lista_revisoes'] or "nenhum(primeiro turno)"}"
             f"SEMPRE valide seu trabalho no final, confira a existencia e o conteudo de todos seus arquivos\n"
             f"- execute_code (executa codigo python qualquer, salva memoria entre execuçoes, retorna stdout e erros, evite usar essa ferramente pra criar arquivos)\n"
             f"- ler/criar_arquivo (cria e le arquivos, prefira sempre usar a tool criar_arquivos do que criar arquivos diretamente com codigo python)\n"
@@ -73,8 +84,15 @@ def no_executor(state: State) -> dict:
             f"- execute_bash (executa bash no shell local, trunca saida maior que 2000)"
             f"- pedir_confirmação (pede pro usuario alguma informação faltante)"
             f"- edicao precisa (edita um treço de um arquivo dado o antigo)"
+            f"- criar subagent de leitura (cria um subagent que so consegue ler coisas, ele não consegue executar nada)"
             f"resposta_executor_estruturada: devolve o resultado de forma estruturada, use essa quando finalizar o trabalho\n(se for chamar essa tool, sempre chame ela sozinha)"
             f"sempre chame alguma ferramenta, obrigatoriamente"
+            f"NÃO ALTERE NO ARQUIVO MARIA.md"
+            f"O contexto (arquivo MARIA.md): {state['contexto'] or "sem MARIA.md"}"
+            f"Historico: {state['historico'] or "nenhum(primeiro turno)"}"
+            f"tarefa: {state['prompt']}\n"
+            f"Plano: {state['plano']}\n"
+            f"lista de revisoes: {state['lista_revisoes'] or "nenhum(primeiro turno)"}"
         ))
     ] + state["msg_executor"]
     executor = llm.llm_executor
@@ -123,11 +141,6 @@ def no_revisor(state: State) -> dict:
         SystemMessage(content=llm.system_prompt),
         HumanMessage(content=(
             f"Papel: Revisor\n"
-            f"tarefa: {state['prompt']}\n"
-            f"Plano: {state['plano']}\n"
-            f"Historico: {state['historico'] or "nenhum(primeiro turno)"}"
-            f"o que ja foi feito pelo executor: {state['lista_trabalho']}"
-            f"Iteraçoes restantes globais: {state['iteracoes_globais']}\n"
             f"itere se trabalho mal feito, lembre-se, use suas tools para conferir arquivos criados pelo executor, aja como um auditor desconfiado e rigoroso\n"
             f"sempre use suas tools para conferir arquivos em disco, não confie na resposta do executor\n"
             f"so chame resposta_revisor_estruturada apos conferir todos os arquivos com suas tools, seja rigosoro e exigente\n"
@@ -136,6 +149,12 @@ def no_revisor(state: State) -> dict:
             f"ler pastas/arquivos (ele le pastas e arquivos, para conferir o que foi feito)\n"
             f"- execute_bash (executa bash no shell local, trunca saida maior que 2000)"
             f"chame obrigatoriamente alguma ferramenta"
+            f"O contexto (arquivo MARIA.md): {state['contexto'] or "sem MARIA.md"}"
+            f"Historico: {state['historico'] or "nenhum(primeiro turno)"}"
+            f"tarefa: {state['prompt']}\n"
+            f"Plano: {state['plano']}\n"
+            f"o que ja foi feito pelo executor: {state['lista_trabalho']}"
+            f"Iteraçoes restantes globais: {state['iteracoes_globais']}\n"
         ))
     ] + state["msg_revisor"]
     

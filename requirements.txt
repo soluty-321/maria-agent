@@ -1,5 +1,4 @@
 langchain-openai
 langchain
 langgraph
-pydantic
 rich
