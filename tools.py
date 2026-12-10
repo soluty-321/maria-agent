@@ -174,7 +174,7 @@ from subagente import graph_subagent
 
 @tool
 def criar_subagente_leitura(comando: str) -> str:
-    """cria um subagente para ler e resumir o repositorio, seja bem especifico com o comando dado para o subagent fazer um resumo util"""
+    """Executa uma tarefa de leitura, criação ou edição de arquivos e pastas; o subagente não cria outros subagentes."""
     try:
         resposta = graph_subagent.invoke({"comando": comando})
         retorno = resposta['retorno']

@@ -3,7 +3,8 @@ from schermas import State
 from tools import TOOLS_EXECUCAO, TOOLS_PLANEJAMENTO, TOOLS_REVISAO, resposta_executor_estruturada
 from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
 from langgraph.prebuilt import ToolNode
-from langgraph.types import Overwrite
+from langgraph.types import Overwrite, Command
+from langgraph.graph import END
 from rich.markdown import Markdown
 from rich import print
 from rich.panel import Panel
@@ -16,7 +17,7 @@ def exibir_log(agente: str, tool_name: str, cor: str = "yellow"):
 
 def no_inicio(state: State) -> dict:
     return {
-        "iteracoes_globais": 3,
+        "iteracoes_globais": 2,
         "lista_trabalho": [],
         "lista_revisoes": []
     }
@@ -84,9 +85,10 @@ def no_executor(state: State) -> dict:
             f"- execute_bash (executa bash no shell local, trunca saida maior que 2000)"
             f"- pedir_confirmação (pede pro usuario alguma informação faltante)"
             f"- edicao precisa (edita um treço de um arquivo dado o antigo)"
-            f"- criar subagent de leitura (cria um subagent que so consegue ler coisas, ele não consegue executar nada)"
+            f"- criar subagente generalista (pode ler, criar e editar arquivos e pastas usando suas tools; não cria outros subagentes)"
             f"resposta_executor_estruturada: devolve o resultado de forma estruturada, use essa quando finalizar o trabalho\n(se for chamar essa tool, sempre chame ela sozinha)"
-            f"sempre chame alguma ferramenta, obrigatoriamente"
+            f"sempre chame alguma ferramenta, obrigatoriamente\n"
+            f"voce deve chamar subagentes sempre que necessario\n"
             f"NÃO ALTERE NO ARQUIVO MARIA.md"
             f"O contexto (arquivo MARIA.md): {state['contexto'] or "sem MARIA.md"}"
             f"Historico: {state['historico'] or "nenhum(primeiro turno)"}"
@@ -157,7 +159,13 @@ def no_revisor(state: State) -> dict:
             f"Iteraçoes restantes globais: {state['iteracoes_globais']}\n"
         ))
     ] + state["msg_revisor"]
-    
+
+    if state["iteracoes_globais"] <= 0:
+        exibir_maria(state["lista_trabalho"][-1], cor="green")
+        Command(
+            goto=END,
+            update={"resumo_turno": f"{state["lista_trabalho"][-1]}, cancelado por falta de iteracao\n"}
+        )
     revisor = llm.llm_revisor
     resposta = revisor.invoke(prompt)
     if not resposta.tool_calls:

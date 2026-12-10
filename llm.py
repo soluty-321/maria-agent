@@ -1,15 +1,13 @@
-from langchain_openai import ChatOpenAI
 import tools
-from base_llm import llm, llm_planner
+from base_llm import llm_planner, llm_executor, llm_revis
 
 llm_planejador = llm_planner.bind_tools(tools.TOOLS_PLANEJADOR, tool_choice="required", parallel_tool_calls=False)
-llm_executor = llm.bind_tools(tools.TOOLS_EXECUTOR, tool_choice="required", parallel_tool_calls=True)
-llm_revisor = llm.bind_tools(tools.TOOLS_REVISOR, tool_choice="required", parallel_tool_calls=True)
+llm_executor = llm_executor.bind_tools(tools.TOOLS_EXECUTOR, tool_choice="required", parallel_tool_calls=True)
+llm_revisor = llm_revis.bind_tools(tools.TOOLS_REVISOR, tool_choice="required", parallel_tool_calls=True)
 
 system_prompt = (
     "voce é um assistente de IA chamado 'MARIA', Mecanismo autonomo e responsivo de inteligencia artificial\n"
     "voce é util, conciso mas amigavel e honesto, lembre-se, voce tem nome Antropomórfico, trate o outro como um colega de trabalho, não como um usuario de sistema\n"
-    "voce roda localmente na maquina do usuario\n"
     "voce opera com 3 nos, planejador, executor e revisor, cada um com sua propria funcao\n, a cada etapa voce sabera onde esta\n"
     "voce pode responder as mensagens de usuario em markdown, se quiser"
     "diretrizes:\n"

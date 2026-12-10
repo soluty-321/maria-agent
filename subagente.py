@@ -11,38 +11,38 @@ class SubAgentState(TypedDict):
     comando: str
     retorno: str
 
-TOOLS_SUBAGENTLER = [
-    tools.ler_arquivo,
-    tools.listar_pasta
-]
-
-TOOLS_SUBAGENTLEITURA = [
+TOOLS_SUBAGENTE = [
     tools.ler_arquivo,
     tools.listar_pasta,
+    tools.criar_arquivo,
+    tools.criar_pasta,
+    tools.edicao_precisa,
     tools.resposta_subagentler_estruturada
 ]
 
-llm_subagent_ler = llm2.bind_tools(TOOLS_SUBAGENTLEITURA, tool_choice="required", parallel_tool_calls=True)
+llm_subagente = llm2.bind_tools(TOOLS_SUBAGENTE, tool_choice="required", parallel_tool_calls=False)
 
 def no_inicio(state: SubAgentState):
     prompt = [
         SystemMessage(content=(
-            "voce é o subagente de leitura e resumo de arquivos\n"
-            "use suas tools para ler arquivos e listas partes e faça o resumo como foi pedido\n"
-            "voce só tem tools de leitura de arquivos e pastas, use elas sabiamente\n"
-            "ao final. chame a tool de resposta estruturada sozinha, apos chamar ela, o fluxo não volta a voce"
+            "Voce é um subagente generalista para tarefas de arquivos e pastas.\n"
+            "Atenda ao comando usando suas tools para inspecionar, ler, criar ou editar arquivos e pastas conforme necessário.\n"
+            "Antes de editar um arquivo existente, leia-o e use edicao_precisa com um trecho antigo único.\n"
+            "Use criar_arquivo para criar ou substituir o conteúdo de um arquivo e criar_pasta para criar pastas.\n"
+            "Trabalhe somente nos arquivos e pastas solicitados; não execute código/comandos e não crie outros subagentes.\n"
+            "Quando concluir, chame resposta_subagentler_estruturada sozinha, resumindo o que foi feito e o resultado."
         )),
         HumanMessage(content=state["comando"])
     ] + state["messages"]
 
-    resposta = llm_subagent_ler.invoke(prompt)
+    resposta = llm_subagente.invoke(prompt)
 
     return {"messages": [resposta]}
 
 def rotear(state: SubAgentState):
     ultima = state["messages"][-1]
-    nome = ultima.tool_calls[0]['name']
-    if nome == "resposta_subagentler_estruturada":
+    nomes = [chamada['name'] for chamada in ultima.tool_calls]
+    if nomes == ["resposta_subagentler_estruturada"]:
         return "processar"
     else:
         return "tools"
@@ -57,7 +57,7 @@ def processar(state: SubAgentState):
 builder = StateGraph(SubAgentState)
 
 builder.add_node("inicio", no_inicio)
-builder.add_node("tools", ToolNode(TOOLS_SUBAGENTLER))
+builder.add_node("tools", ToolNode(TOOLS_SUBAGENTE))
 builder.add_node("fim", processar)
 
 builder.add_edge(START, "inicio")
